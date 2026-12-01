@@ -1,7 +1,7 @@
 ---
 title: Recursive Self-Modeling
 date: March 2026
-order: 2
+order: 3
 ---
 
 Can a system come to know itself? Not in a metaphysical sense, but concretely: can an agent form a compact, readable understanding of what kind of agent it is, judge whether that is the kind of agent it wants to be, and steer itself toward a self it values more? This is the question George Deane and I set out to formalize in [our paper on Recursive Self-Modeling](https://sciety.org/articles/activity/10.31234/osf.io/u8y6f_v1), which was awarded the 2025 Computational Phenomenology of Pure Awareness Prize.

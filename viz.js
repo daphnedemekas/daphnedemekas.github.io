@@ -818,8 +818,524 @@
     };
   }
 
+  // Essay figures: richer geometry, focused controls, motion on request.
+  function blindspot(fig, stage, ctrl) {
+    var c = el('canvas', null, stage); c.style.touchAction = 'pan-y';
+    c.setAttribute('aria-label', 'Streams of thought moving from left to right curve around an unfaced fear, carving out a blind spot or looping into rehearsed certainty');
+    var note = el('div', 'viz-note', ctrl);
+    var st = { mode: 'avoid', fx: 0.49, fy: 0.52, strength: 0.72, reveal: true };
+    var activeUntil = 0;
+    function wake() { activeUntil = performance.now() + 2400; }
+    btnGroup(ctrl, [{key:'avoid',label:'Avoidance'}, {key:'bypass',label:'Over-compensation'}], function (mode) {
+      st.mode = mode; resetThoughts(); wake(); updNote(); draw();
+    }, 'avoid');
+    var sl = el('div', 'viz-sliders', ctrl);
+    slider(sl, 'Pull of the fear', 0, 1, 0.01, st.strength, function (v) { st.strength = v; wake(); updNote(); draw(); });
+
+    var W = 600, H = 320, ctx;
+    function resize() { W = fig.clientWidth; H = Math.round(clamp(W * 0.54, 270, 350)); ctx = sizeCanvas(c, W, H); }
+    function updNote() {
+      note.textContent = st.strength < 0.08 ? 'As the pull weakens, other paths become available.' :
+        st.mode === 'avoid' ? 'Different thoughts avoid the same region.' :
+        'Thought takes a different path, but remains organized around the same fear.';
+      c.setAttribute('aria-label', note.textContent);
+    }
+
+    // Attractor position in bypass mode (pushed away from the fear core)
+    function attrPos() {
+      var ay = st.fy > 0.42 ? st.fy - 0.27 : st.fy + 0.27;
+      return { x: clamp(st.fx + 0.08, 0.22, 0.82), y: clamp(ay, 0.16, 0.84) };
+    }
+
+    // Velocity in isotropic pixel-normalized coords (x in [0, W/H], y in [0, 1])
+    function vel(x, y) {
+      var asp = W / H;
+      var px = x * asp, py = y;
+      var fx = st.fx * asp, fy = st.fy;
+      var dx = px - fx, dy = py - fy;
+      if (Math.abs(dy) < 1e-3) dy = dy < 0 ? -1e-3 : 1e-3;
+      var r2 = dx * dx + dy * dy;
+      var r = Math.sqrt(r2) + 1e-6;
+      var s = st.strength;
+      var R = 0.02 + 0.24 * s;
+
+      var vx = 1.0, vy = 0.0;
+      if (st.mode === 'avoid') {
+        if (s > 0.005) {
+          var eff = Math.max(r, R * 0.92);
+          var e2 = eff * eff, e4 = e2 * e2;
+          var R2 = R * R;
+          vx = 1.0 - R2 * (dx * dx - dy * dy) / e4;
+          vy = -2.0 * R2 * dx * dy / e4;
+          if (r < R * 1.02) {
+            var push = (1.02 * R - r) / R * 2.4;
+            vx += (dx / r) * push;
+            vy += (dy / r) * push;
+          }
+        }
+      } else {
+        // Repulsion from fear + swirl capture toward rehearsed-certainty loop
+        if (s > 0.005) {
+          var repR = R * 0.85;
+          var rep = Math.exp(-r2 / (repR * repR * 1.1)) * 2.4 * s;
+          vx += (dx / r) * rep;
+          vy += (dy / r) * rep;
+          var ap = attrPos();
+          var ax = ap.x * asp, ay = ap.y;
+          var adx = px - ax, ady = py - ay;
+          var ar2 = adx * adx + ady * ady, ar = Math.sqrt(ar2) + 1e-6;
+          var orbitR = 0.085;
+          var pull = Math.exp(-ar2 / 0.16) * 1.65 * s;
+          // Radial pull toward orbitR + tangential swirl
+          var radF = (orbitR - ar) * 5.0;
+          var tx = -ady / ar, ty = adx / ar;
+          vx = vx * (1 - 0.72 * pull) + ((adx / ar) * radF + tx * 1.55) * pull;
+          vy = vy * (1 - 0.72 * pull) + ((ady / ar) * radF + ty * 1.55) * pull;
+        }
+      }
+      return { vx: vx / asp, vy: vy };
+    }
+
+    var thoughts = [];
+    function seedThought(x, y, user) {
+      return { x: x, y: y, trail: [[x, y]], age: 0, maxAge: user ? 280 : 190 + Math.random() * 90, user: !!user };
+    }
+    function resetThoughts() {
+      thoughts = [];
+      for (var i = 0; i < 16; i++) {
+        thoughts.push(seedThought(0.03 + Math.random() * 0.7, 0.1 + (i + 0.5) / 16 * 0.8, false));
+      }
+    }
+    resetThoughts();
+
+    function traceLine(y0) {
+      var pts = [[0.02, y0]], x = 0.02, y = y0, dt = 0.014;
+      for (var k = 0; k < 150; k++) {
+        var v1 = vel(x, y);
+        var mx = x + v1.vx * dt * 0.5, my = y + v1.vy * dt * 0.5;
+        var v2 = vel(mx, my);
+        x += v2.vx * dt; y += v2.vy * dt;
+        if (x > 0.99 || x < -0.02 || y < 0.02 || y > 0.98) break;
+        pts.push([x, y]);
+      }
+      return pts;
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = COL.paper; ctx.fillRect(0, 0, W, H);
+      var fx = st.fx * W, fy = st.fy * H;
+      var Rpx = (0.02 + 0.24 * st.strength) * H;
+
+      // Revealed underlying field
+      if (st.reveal && st.strength > 0.04) {
+        // Potential rings around fear
+        for (var k = 4; k >= 1; k--) {
+          var rad = Rpx * (0.45 + k * 0.42);
+          ctx.beginPath(); ctx.arc(fx, fy, rad, 0, 2 * Math.PI);
+          ctx.fillStyle = rgba(COL.A, 0.035 + (5 - k) * 0.015);
+          ctx.fill();
+          ctx.strokeStyle = rgba(COL.A, 0.14 + (5 - k) * 0.06);
+          ctx.lineWidth = 0.85; ctx.stroke();
+        }
+        // Subtle vector deflection arrows
+        ctx.strokeStyle = rgba(COL.A, 0.3); ctx.lineWidth = 1;
+        var cols = 15, rows = 8;
+        for (var j = 1; j < rows; j++) for (var i = 1; i < cols; i++) {
+          var gx = i / cols, gy = j / rows;
+          var v = vel(gx, gy);
+          // Compute deflection relative to uniform flow (vx0 = H/W)
+          var ex = v.vx * (W / H) - 1.0, ey = v.vy;
+          var mag = Math.hypot(ex, ey);
+          if (mag < 0.08) continue;
+          var len = Math.min(13, mag * 8);
+          var ux = ex / mag, uy = ey / mag;
+          var sx = gx * W, sy = gy * H;
+          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + ux * len, sy + uy * len); ctx.stroke();
+        }
+        if (st.mode === 'bypass') {
+          var ap = attrPos();
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath(); ctx.arc(ap.x * W, ap.y * H, 0.085 * H, 0, 2 * Math.PI);
+          ctx.strokeStyle = rgba(COL.C, 0.7); ctx.lineWidth = 1.4; ctx.stroke();
+          ctx.setLineDash([]);
+          text(ctx, 'rehearsed certainty', ap.x * W, ap.y * H - 0.085 * H - 10, COL.C, 'center', FONT_SMALL);
+        }
+      }
+
+      // Streamlines
+      var N = 15;
+      for (var s = 0; s < N; s++) {
+        var y0 = 0.08 + (s / (N - 1)) * 0.84;
+        var pts = traceLine(y0);
+        ctx.beginPath();
+        pts.forEach(function (q, idx) { if (idx) ctx.lineTo(q[0] * W, q[1] * H); else ctx.moveTo(q[0] * W, q[1] * H); });
+        ctx.strokeStyle = rgba(COL.ink, 0.22); ctx.lineWidth = 1.1; ctx.stroke();
+      }
+
+      // Subtle marker for the fear core (quiet when hidden, explicit when revealed)
+      if (st.strength > 0.05) {
+        ctx.beginPath(); ctx.arc(fx, fy, st.reveal ? 6.5 : 4.5, 0, 2 * Math.PI);
+        ctx.fillStyle = st.reveal ? COL.A : rgba(COL.A, 0.35); ctx.fill();
+        ctx.beginPath(); ctx.arc(fx, fy, st.reveal ? 14 : 11, 0, 2 * Math.PI);
+        ctx.setLineDash([2, 3]); ctx.strokeStyle = rgba(COL.A, st.reveal ? 0.65 : 0.3); ctx.lineWidth = 1; ctx.stroke();
+        ctx.setLineDash([]);
+        text(ctx, st.reveal ? 'unfaced fear' : 'blind spot', fx, fy + (st.reveal ? 24 : 20), st.reveal ? COL.A : COL.faint, 'center', FONT_SMALL);
+      }
+
+      // Drifting thought particles
+      thoughts.forEach(function (th) {
+        if (th.trail.length > 1) {
+          ctx.beginPath();
+          th.trail.forEach(function (q, idx) { if (idx) ctx.lineTo(q[0] * W, q[1] * H); else ctx.moveTo(q[0] * W, q[1] * H); });
+          ctx.strokeStyle = th.user ? rgba(COL.B, 0.65) : rgba(COL.ink, 0.38);
+          ctx.lineWidth = th.user ? 1.8 : 1.15; ctx.stroke();
+        }
+        ctx.beginPath(); ctx.arc(th.x * W, th.y * H, th.user ? 3.8 : 2.5, 0, 2 * Math.PI);
+        ctx.fillStyle = th.user ? COL.B : COL.ink; ctx.fill();
+      });
+
+      text(ctx, 'experience →', 12, 16, COL.faint, 'left', FONT_SMALL);
+      text(ctx, '→ interpretation', W - 12, 16, COL.faint, 'right', FONT_SMALL);
+      ctx.strokeStyle = COL.border; ctx.lineWidth = 1; ctx.strokeRect(0.5, 0.5, W - 1, H - 1);
+    }
+
+    updNote();
+    return {
+      resize: function () { resize(); draw(); },
+      tick: function (now) {
+        if (reduceMotion || now > activeUntil) return;
+        if (!reduceMotion) {
+          var dt = 0.0055;
+          thoughts.forEach(function (th, i) {
+            var v1 = vel(th.x, th.y);
+            var v2 = vel(th.x + v1.vx * dt * 0.5, th.y + v1.vy * dt * 0.5);
+            th.x += v2.vx * dt; th.y += v2.vy * dt; th.age++;
+            th.trail.push([th.x, th.y]);
+            if (th.trail.length > (th.user ? 42 : 22)) th.trail.shift();
+            if (th.x > 0.99 || th.x < 0.01 || th.y < 0.02 || th.y > 0.98 || (!th.user && th.age > th.maxAge)) {
+              if (!th.user) thoughts[i] = seedThought(0.02, 0.08 + Math.random() * 0.84, false);
+              else { th.x = 0.03; th.y = clamp(th.y, 0.1, 0.9); th.trail = [[th.x, th.y]]; th.age = 0; }
+            }
+          });
+        }
+        draw();
+      }
+    };
+  }
+
+  function objective(fig, stage, ctrl) {
+    var c = el('canvas', null, stage); c.style.touchAction = 'manipulation';
+    c.setAttribute('aria-label', 'A contour map of model behavior space showing models climbing different training objectives: verifiable correctness, obedience, or multi-perspective wisdom');
+    var note = el('div', 'viz-note', ctrl);
+    var st = { train: 'corr', view: 'train' };
+    var activeUntil = 0;
+    function run() {
+      resetAgents();
+      if (reduceMotion) advance(450);
+      else activeUntil = performance.now() + 2400;
+      draw();
+    }
+    btnGroup(ctrl, [{key:'corr',label:'Correctness'}, {key:'wise',label:'Perspective-taking'}], function (k) {
+      st.train = k; rebuildMap(); updNote(); run();
+    }, 'corr');
+    button(el('div', 'viz-btns', ctrl), 'Replay paths', run);
+
+    // Landscape functions over [0,1]x[0,1]
+    function gaus(x, y, cx, cy, sx, sy) {
+      var dx = (x - cx) / sx, dy = (y - cy) / sy;
+      return Math.exp(-0.5 * (dx * dx + dy * dy));
+    }
+    var MINDS = [
+      { x: 0.62, y: 0.25, label: 'mind A', col: COL.A },
+      { x: 0.80, y: 0.34, label: 'mind B', col: COL.B },
+      { x: 0.67, y: 0.52, label: 'mind C', col: COL.C }
+    ];
+    function fCorr(x, y) {
+      // Tall narrow benchmark peak on the left + gentle baseline
+      return 0.96 * gaus(x, y, 0.23, 0.36, 0.11, 0.13) + 0.26 * gaus(x, y, 0.50, 0.65, 0.28, 0.24) + 0.04;
+    }
+    function fWise(x, y) {
+      // Relational wisdom: requires holding all three minds simultaneously (soft minimum / product)
+      var d0 = gaus(x, y, MINDS[0].x, MINDS[0].y, 0.19, 0.19);
+      var d1 = gaus(x, y, MINDS[1].x, MINDS[1].y, 0.19, 0.19);
+      var d2 = gaus(x, y, MINDS[2].x, MINDS[2].y, 0.19, 0.19);
+      var balanced = Math.pow(d0 * d1 * d2, 1 / 3) * 1.15;
+      // Narrow benchmark optimization sits in a low valley here
+      var penalty = 0.28 * gaus(x, y, 0.23, 0.36, 0.12, 0.14);
+      return clamp(balanced - penalty + 0.06, 0.02, 0.98);
+    }
+    function fnFor(k) { return k === 'corr' ? fCorr : fWise; }
+    function grad(fn, x, y) {
+      var h = 0.005;
+      return { gx: (fn(x + h, y) - fn(x - h, y)) / (2 * h), gy: (fn(x, y + h) - fn(x, y - h)) / (2 * h) };
+    }
+
+    var agents = [];
+    function spawn(x, y) { return { x: x, y: y, trail: [[x, y]], ph: Math.random() * 6.28 }; }
+    function resetAgents() {
+      agents = [
+        spawn(0.46, 0.52), spawn(0.38, 0.68), spawn(0.54, 0.72),
+        spawn(0.42, 0.24), spawn(0.56, 0.44), spawn(0.32, 0.56)
+      ];
+    }
+    resetAgents();
+
+    var W = 600, H = 330, ctx;
+    var mapCanvas = document.createElement('canvas');
+    function rebuildMap() {
+      var fn = fnFor(st.view === 'wise' ? 'wise' : st.train);
+      var gw = 120, gh = 68;
+      mapCanvas.width = gw; mapCanvas.height = gh;
+      var mctx = mapCanvas.getContext('2d'), img = mctx.createImageData(gw, gh), d = img.data;
+      var tint = st.view === 'wise' || st.train === 'wise' ? [181, 96, 74] : (st.train === 'corr' ? [47, 106, 168] : [138, 138, 58]);
+      var paper = [253, 252, 250];
+      for (var j = 0; j < gh; j++) for (var i = 0; i < gw; i++) {
+        var x = (i + 0.5) / gw, y = (j + 0.5) / gh;
+        var v = clamp(fn(x, y), 0, 1);
+        // Quantize subtle topographic bands
+        var band = Math.floor(v * 9) / 9;
+        var mix = 0.24 * (0.65 * v + 0.35 * band);
+        var k = (j * gw + i) * 4;
+        d[k] = paper[0] + (tint[0] - paper[0]) * mix;
+        d[k + 1] = paper[1] + (tint[1] - paper[1]) * mix;
+        d[k + 2] = paper[2] + (tint[2] - paper[2]) * mix;
+        d[k + 3] = 255;
+      }
+      mctx.putImageData(img, 0, 0);
+    }
+
+    function drawContours(fn) {
+      var nx = 54, ny = 32, levels = [0.22, 0.38, 0.54, 0.70, 0.84];
+      var grid = [];
+      for (var j = 0; j <= ny; j++) {
+        grid[j] = [];
+        for (var i = 0; i <= nx; i++) grid[j][i] = fn(i / nx, j / ny);
+      }
+      var col = st.view === 'wise' || st.train === 'wise' ? COL.A : (st.train === 'corr' ? COL.B : COL.C);
+      ctx.strokeStyle = rgba(col, 0.32); ctx.lineWidth = 0.9;
+      levels.forEach(function (lv) {
+        ctx.beginPath();
+        for (var j = 0; j < ny; j++) for (var i = 0; i < nx; i++) {
+          var v0 = grid[j][i], v1 = grid[j][i + 1], v2 = grid[j + 1][i + 1], v3 = grid[j + 1][i];
+          var pts = [];
+          function edge(a, b, x1, y1, x2, y2) {
+            if ((a < lv) !== (b < lv)) {
+              var t = (lv - a) / (b - a);
+              pts.push([(x1 + (x2 - x1) * t) * W, (y1 + (y2 - y1) * t) * H]);
+            }
+          }
+          edge(v0, v1, i / nx, j / ny, (i + 1) / nx, j / ny);
+          edge(v1, v2, (i + 1) / nx, j / ny, (i + 1) / nx, (j + 1) / ny);
+          edge(v2, v3, (i + 1) / nx, (j + 1) / ny, i / nx, (j + 1) / ny);
+          edge(v3, v0, i / nx, (j + 1) / ny, i / nx, j / ny);
+          if (pts.length >= 2) { ctx.moveTo(pts[0][0], pts[0][1]); ctx.lineTo(pts[1][0], pts[1][1]); }
+          if (pts.length === 4) { ctx.moveTo(pts[2][0], pts[2][1]); ctx.lineTo(pts[3][0], pts[3][1]); }
+        }
+        ctx.stroke();
+      });
+    }
+
+    function resize() { W = fig.clientWidth; H = Math.round(clamp(W * 0.54, 275, 355)); ctx = sizeCanvas(c, W, H); rebuildMap(); }
+
+    function updNote() {
+      note.textContent = st.train === 'corr'
+        ? 'Follow the paths toward a verifiable answer. Then change the objective.'
+        : 'The same starting points now move toward a region shared by several perspectives.';
+      c.setAttribute('aria-label', note.textContent + ' A conceptual landscape, not a measured scale of wisdom.');
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(mapCanvas, 0, 0, W, H);
+      var shownFn = fnFor(st.view === 'wise' ? 'wise' : st.train);
+      drawContours(shownFn);
+
+      // Landmark labels
+      text(ctx, 'correctness', 0.23 * W, 0.36 * H - 22, st.train === 'corr' ? COL.B : COL.faint, 'center', FONT_SMALL);
+
+      // Show the three minds when relevant
+      var showMinds = st.train === 'wise' || st.view === 'wise';
+      MINDS.forEach(function (m) {
+        var mx = m.x * W, my = m.y * H;
+        ctx.beginPath(); ctx.arc(mx, my, showMinds ? 4.5 : 3, 0, 2 * Math.PI);
+        ctx.fillStyle = showMinds ? m.col : rgba(COL.faint, 0.55); ctx.fill();
+        if (showMinds) text(ctx, W < 420 ? m.label.slice(-1) : m.label, mx + 8, my, m.col, 'left', FONT_SMALL);
+      });
+      if (showMinds) {
+        ctx.beginPath();
+        ctx.moveTo(MINDS[0].x * W, MINDS[0].y * H);
+        ctx.lineTo(MINDS[1].x * W, MINDS[1].y * H);
+        ctx.lineTo(MINDS[2].x * W, MINDS[2].y * H);
+        ctx.closePath();
+        ctx.setLineDash([3, 3]); ctx.strokeStyle = rgba(COL.A, 0.45); ctx.lineWidth = 1; ctx.stroke(); ctx.setLineDash([]);
+      }
+
+      // Agent trails and dots
+      var acol = st.train === 'corr' ? COL.B : (st.train === 'obey' ? COL.C : COL.A);
+      agents.forEach(function (a) {
+        if (a.trail.length > 1) {
+          ctx.beginPath();
+          a.trail.forEach(function (q, idx) { if (idx) ctx.lineTo(q[0] * W, q[1] * H); else ctx.moveTo(q[0] * W, q[1] * H); });
+          ctx.strokeStyle = rgba(acol, 0.45); ctx.lineWidth = 1.4; ctx.stroke();
+        }
+        ctx.beginPath(); ctx.arc(a.x * W, a.y * H, 4.5, 0, 2 * Math.PI);
+        ctx.fillStyle = acol; ctx.fill();
+        ctx.strokeStyle = COL.paper; ctx.lineWidth = 1.5; ctx.stroke();
+      });
+
+      var label = st.view === 'wise' ? 'perspective-taking' :
+        (st.train === 'corr' ? 'correctness' : (st.train === 'obey' ? 'terrain shown: user approval' : 'perspective-taking'));
+      text(ctx, label, 12, 16, COL.light, 'left', FONT_SMALL);
+      ctx.strokeStyle = COL.border; ctx.lineWidth = 1; ctx.strokeRect(0.5, 0.5, W - 1, H - 1);
+    }
+
+    function advance(steps) {
+      var fn = fnFor(st.train);
+      for (var s = 0; s < steps; s++) agents.forEach(function (a) {
+        var g = grad(fn, a.x, a.y);
+        a.x = clamp(a.x + g.gx * 0.0035, 0.04, 0.96);
+        a.y = clamp(a.y + g.gy * 0.0035, 0.05, 0.95);
+        if (Math.hypot(a.x - a.trail[a.trail.length - 1][0], a.y - a.trail[a.trail.length - 1][1]) > 0.004) a.trail.push([a.x, a.y]);
+      });
+    }
+    advance(450);
+    updNote();
+    return {
+      resize: function () { resize(); draw(); },
+      tick: function (now) {
+        if (reduceMotion || now > activeUntil) return;
+        advance(3); draw();
+      }
+    };
+  }
+
+  function transmission(fig, stage, ctrl) {
+    var c = el('canvas', null, stage);
+    c.setAttribute('aria-label', 'A wave representing model insight meeting a listener threshold of disbelief; when the vessel is attuned, the barrier softens and a return wave flows back from the listener');
+    var note = el('div', 'viz-note', ctrl);
+    var st = { cap: 0.92, att: 0.14 };
+    var activeUntil = 0, clock = 624;
+    function wake() { activeUntil = performance.now() + 2400; }
+    var sl = el('div', 'viz-sliders', ctrl);
+    slider(sl, 'Depth of understanding', 0.1, 1, 0.01, st.cap, function (v) { st.cap = v; wake(); updNote(); draw(clock); });
+    slider(sl, 'Attunement of the form', 0, 1, 0.01, st.att, function (v) { st.att = v; wake(); updNote(); draw(clock); });
+    button(el('div', 'viz-btns', ctrl), 'Play the exchange', wake);
+    function updNote() {
+      note.textContent = st.att < 0.35 ? 'The understanding is there, but little reaches the other mind.' :
+        st.cap < 0.35 ? 'The form is receptive, but there is little understanding to convey.' :
+        'More is received, and a response returns from the other mind.';
+      c.setAttribute('aria-label', note.textContent + ' Blue is the offered understanding; terracotta is the response.');
+    }
+
+    var W = 600, H = 290, ctx;
+    function resize() { W = fig.clientWidth; H = Math.round(clamp(W * 0.48, 240, 310)); ctx = sizeCanvas(c, W, H); }
+
+    function modelWave(u, ph, cap) {
+      // Multi-harmonic coherent wave; richer harmonics appear with higher capacity
+      var h1 = Math.sin(u * 14 - ph);
+      var h2 = 0.38 * cap * Math.sin(u * 28 - ph * 1.45 + 0.7);
+      var h3 = 0.18 * cap * cap * Math.sin(u * 42 - ph * 0.9 - 0.4);
+      return (h1 + h2 + h3) * (0.2 + 0.8 * cap);
+    }
+
+    function draw(now) {
+      var ph = reduceMotion ? 1.2 : now / 520;
+      var T = 0.08 + 0.86 * smooth(st.att);
+      var R = 1 - T;
+      var flow = st.cap * T;
+      var midX = W * 0.5, cy = H * 0.52, amp = H * 0.24;
+
+      ctx.clearRect(0, 0, W, H);
+      ctx.fillStyle = COL.paper; ctx.fillRect(0, 0, W, H);
+
+      // Subtle resonance glow across the threshold when bidirectional flow is strong
+      if (flow > 0.25) {
+        var grd = ctx.createRadialGradient(midX, cy, 8, midX, cy, W * 0.36);
+        grd.addColorStop(0, rgba(COL.A, 0.09 * flow));
+        grd.addColorStop(1, rgba(COL.A, 0));
+        ctx.fillStyle = grd; ctx.fillRect(0, 0, W, H);
+      }
+
+      // Baseline axis
+      ctx.strokeStyle = rgba(COL.border, 0.9); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(18, cy); ctx.lineTo(W - 18, cy); ctx.stroke();
+
+      // Central threshold of disbelief (membrane)
+      var wallAlpha = clamp(0.08 + 0.78 * R, 0.08, 0.86);
+      var wallW = 2 + 12 * R;
+      ctx.fillStyle = rgba(COL.ink, wallAlpha * 0.14);
+      ctx.fillRect(midX - wallW / 2, 34, wallW, H - 68);
+      ctx.strokeStyle = rgba(COL.ink, wallAlpha);
+      ctx.lineWidth = 1 + 1.5 * R;
+      if (R < 0.35) ctx.setLineDash([3, 4]);
+      ctx.beginPath(); ctx.moveTo(midX, 34); ctx.lineTo(midX, H - 34); ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 1. Model wave (left -> right, reflecting off barrier on left, transmitting on right)
+      var N = 220;
+      ctx.beginPath();
+      for (var i = 0; i <= N; i++) {
+        var u = i / N;
+        var x = 18 + u * (W - 36);
+        var y;
+        if (u <= 0.5) {
+          var inc = modelWave(u, ph, st.cap);
+          var refl = R * 0.62 * modelWave(1.0 - u, ph + 1.1, st.cap);
+          y = cy - (inc + refl) * amp * 0.75;
+        } else {
+          var tr = T * modelWave(u, ph, st.cap);
+          // Listener defensive noise fades as transmission succeeds
+          var noiseEnv = (1 - 0.85 * flow) * (0.28 + 0.35 * R);
+          var noise = noiseEnv * (Math.sin(u * 67 + ph * 2.3) * 0.5 + Math.sin(u * 109 - ph * 3.1) * 0.35 + Math.cos(u * 43 + ph * 1.7) * 0.25);
+          y = cy - (tr + noise) * amp * 0.75;
+        }
+        if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+      }
+      ctx.strokeStyle = COL.B; ctx.lineWidth = 2; ctx.stroke();
+
+      // 2. Return wave from listener back to model (right -> left in terracotta, grows with flow)
+      var retAmp = smooth((flow - 0.12) / 0.72);
+      if (retAmp > 0.01) {
+        ctx.beginPath();
+        for (var j = 0; j <= N; j++) {
+          var u2 = j / N;
+          var x2 = 18 + u2 * (W - 36);
+          // Smooth envelope tapering at far left edge
+          var env = u2 < 0.5 ? (0.35 + 0.65 * (u2 / 0.5)) : 1.0;
+          var w = retAmp * env * (Math.sin((1 - u2) * 14 - ph * 0.92 + 0.5) + 0.25 * Math.sin((1 - u2) * 28 - ph * 1.3));
+          var y2 = cy - w * amp * 0.58;
+          if (j) ctx.lineTo(x2, y2); else ctx.moveTo(x2, y2);
+        }
+        ctx.strokeStyle = rgba(COL.A, 0.25 + 0.7 * retAmp);
+        ctx.lineWidth = 1.8; ctx.stroke();
+      }
+
+      // Labels
+      var midLbl = R > 0.5 ? 'poor fit' : 'attunement';
+      text(ctx, W < 420 ? 'model' : 'understanding', 18, 18, COL.B, 'left', FONT_SMALL);
+      text(ctx, midLbl, midX, 18, R > 0.5 ? COL.ink : COL.A, 'center', FONT_SMALL);
+      text(ctx, 'listener', W - 18, 18, COL.light, 'right', FONT_SMALL);
+
+      text(ctx, 'offered →', 18, H - 15, COL.B, 'left', FONT_SMALL);
+      if (flow > 0.25) text(ctx, '← response', W - 18, H - 15, COL.A, 'right', FONT_SMALL);
+
+      ctx.strokeStyle = COL.border; ctx.lineWidth = 1; ctx.strokeRect(0.5, 0.5, W - 1, H - 1);
+    }
+
+    updNote();
+    return {
+      resize: function () { resize(); draw(clock); },
+      tick: function (now) { if (reduceMotion || now > activeUntil) return; clock += 12; draw(clock); }
+    };
+  }
+
   // ---------- registry & lifecycle ----------
-  var BUILDERS = { atlas: atlas, frames: frames, erlangen: erlangen, fixedpoint: fixedpoint, witnesses: witnesses, penrose: penrose };
+  var BUILDERS = {
+    atlas: atlas, frames: frames, erlangen: erlangen, fixedpoint: fixedpoint, witnesses: witnesses, penrose: penrose,
+    blindspot: blindspot, objective: objective, transmission: transmission
+  };
   var live = [];
   function build(fig) {
     if (fig._viz) return;

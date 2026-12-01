@@ -1,10 +1,10 @@
 ---
 title: The Fundamental Measurement Problem of Engineered Wellbeing
 date: November 2026
-order: 1
+order: 2
 ---
 
-Mind at Large is a start-up designing human-AI interactions steered towards human-wellbeing through broader and deeper understanding of minds. Inherent in this pursuit is the need to answer the question: when we try to measure whether a person is well, or whether they are becoming more well, what exactly are we observing? And how would we tell the difference between a person who has experienced a 'true' positive shift, and a self-deceived person, who is narrativizing growth, while avoiding a core truth they are afraid to encounter?
+At Mind at Large, we are working on developing human-AI interactions that support wellbeing through a broader and deeper understanding of minds. Inherent in this pursuit is the need to answer the question: when we try to measure whether a person is well, or whether they are becoming more well, what exactly are we observing? And how would we tell the difference between a person who has experienced a 'true' positive shift, and a self-deceived person, who is narrativizing growth, while avoiding a core truth they are afraid to encounter?
 
 Every way we have of observing wellbeing is a framework, and every framework shapes what it observes. This is a genuine measurement problem, as fundamental as the one in physics; and the most common way people go astray is by mistaking the framework for the solution. Contemplative traditions have known this for a long time, and mathematics has a precise language for it. Nowadays, we can also ask a new question: whether an artificial mind, which has no livelihood or lineage or reputation tied to any one framework, might be better placed than we are to steer us on the path.
 
