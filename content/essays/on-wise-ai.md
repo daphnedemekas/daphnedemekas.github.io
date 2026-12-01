@@ -1,5 +1,5 @@
 ---
-title: What Would a Wise AI Do First?
+title: On Wise AI
 date: November 2026
 order: 1
 ---
