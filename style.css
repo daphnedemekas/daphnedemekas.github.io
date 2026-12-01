@@ -876,10 +876,57 @@ a:hover {
   font-weight: 400;
 }
 
+.thought-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-shrink: 0;
+}
+
 .thought-date {
   font-size: 0.8rem;
   color: var(--text-faint);
   letter-spacing: 0.05em;
+}
+
+.thought-copy-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  border: none;
+  padding: 0.3rem;
+  margin: -0.3rem -0.3rem -0.3rem 0;
+  border-radius: 4px;
+  color: var(--text-faint);
+  cursor: pointer;
+  transition: color var(--transition), background var(--transition);
+}
+
+.thought-copy-icon:hover {
+  color: var(--text);
+  background: rgba(61, 53, 48, 0.06);
+}
+
+.thought-copy-icon:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.thought-copy-icon .icon-check {
+  display: none;
+}
+
+.thought-copy-icon.copied {
+  color: var(--text);
+}
+
+.thought-copy-icon.copied .icon-copy {
+  display: none;
+}
+
+.thought-copy-icon.copied .icon-check {
+  display: block;
 }
 
 .thought-body h4 {

@@ -122,10 +122,11 @@ function essayUrl(id) {
 document.querySelectorAll('.thought').forEach(thought => {
   const closeBtn = thought.querySelector('.thought-close');
   const copyBtn = thought.querySelector('.thought-copy-link');
+  const copyIcon = thought.querySelector('.thought-copy-icon');
 
   thought.addEventListener('click', (e) => {
     // Don't expand if clicking a control or already expanded
-    if (e.target.closest('.thought-collapse') || thought.classList.contains('expanded')) return;
+    if (e.target.closest('.thought-collapse, .thought-copy-icon') || thought.classList.contains('expanded')) return;
     thought.classList.add('expanded');
     if (thought.id) setHash(thought.id);
   });
@@ -139,17 +140,40 @@ document.querySelectorAll('.thought').forEach(thought => {
     });
   }
 
+  async function copyEssayLink() {
+    const url = essayUrl(thought.id);
+    try {
+      await navigator.clipboard.writeText(url);
+      return true;
+    } catch {
+      window.prompt('Copy this link:', url);
+      return false;
+    }
+  }
+
   if (copyBtn) {
     copyBtn.addEventListener('click', async (e) => {
       e.stopPropagation();
-      const url = essayUrl(thought.id);
-      try {
-        await navigator.clipboard.writeText(url);
+      if (await copyEssayLink()) {
         copyBtn.textContent = 'Link copied';
-      } catch {
-        window.prompt('Copy this link:', url);
+        setTimeout(() => { copyBtn.textContent = 'Copy link'; }, 2000);
       }
-      setTimeout(() => { copyBtn.textContent = 'Copy link'; }, 2000);
+    });
+  }
+
+  if (copyIcon) {
+    let timer;
+    copyIcon.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      if (await copyEssayLink()) {
+        copyIcon.classList.add('copied');
+        copyIcon.setAttribute('title', 'Link copied');
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          copyIcon.classList.remove('copied');
+          copyIcon.setAttribute('title', 'Copy link');
+        }, 2000);
+      }
     });
   }
 });
