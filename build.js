@@ -404,6 +404,20 @@ const html = `<!DOCTYPE html>
       </div>
 
       <div class="cv-section">
+        <h3 class="cv-heading">Current Work</h3>
+        <div class="cv-entry">
+          <div class="cv-entry-header">
+            <h4>Founder &amp; CTO &mdash; <a href="https://mindatlarge.ai" target="_blank" rel="noopener">Mind at Large</a></h4>
+            <span class="cv-date">Jan 2026 &ndash; Present</span>
+          </div>
+          <ul class="cv-list">
+            <li>Co-founded with George Deane, training foundation models on body and brain data</li>
+            <li>Building a new wave of closed-loop wellbeing technology</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="cv-section">
         <h3 class="cv-heading">Education</h3>
         <div class="cv-entry">
           <div class="cv-entry-header">
@@ -421,20 +435,6 @@ const html = `<!DOCTYPE html>
           </div>
           <p class="cv-institution"><a href="https://www.ucl.ac.uk/maths/" target="_blank" rel="noopener">University College London</a></p>
           <p class="cv-detail cv-courses">Real and Complex Analysis, Probability &amp; Statistics, Stochastic Processes, Risk &amp; Decision Making, Financial Mathematics, Quantum Physics, Linear Algebra</p>
-        </div>
-      </div>
-
-      <div class="cv-section">
-        <h3 class="cv-heading">Current Work</h3>
-        <div class="cv-entry">
-          <div class="cv-entry-header">
-            <h4>Founder &amp; CTO &mdash; <a href="https://mindatlarge.ai" target="_blank" rel="noopener">Mind at Large</a></h4>
-            <span class="cv-date">Jan 2026 &ndash; Present</span>
-          </div>
-          <ul class="cv-list">
-            <li>Co-founded with George Deane, training foundation models on body and brain data</li>
-            <li>Building a new wave of closed-loop wellbeing technology</li>
-          </ul>
         </div>
       </div>
 
