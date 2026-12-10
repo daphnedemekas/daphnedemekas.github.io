@@ -329,6 +329,7 @@ a:hover {
   color: var(--text);
 }
 
+.about-summary a,
 .cv-entry-header h4 a,
 .cv-list a,
 .pub-list a,
@@ -339,6 +340,7 @@ a:hover {
   transition: text-decoration-color var(--transition), color var(--transition);
 }
 
+.about-summary a:hover,
 .cv-entry-header h4 a:hover,
 .cv-list a:hover,
 .pub-list a:hover,

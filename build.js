@@ -400,7 +400,7 @@ const html = `<!DOCTYPE html>
         <div class="about-details">
           <p class="about-meta">San Francisco, CA &middot; <a href="mailto:daphnedemekas@gmail.com">daphnedemekas@gmail.com</a> &middot; <a href="https://x.com/daphwd" target="_blank" rel="noopener">Twitter</a></p>
         </div>
-        <p class="about-summary">An AI researcher focused on aligning AI systems with human cognition, development, and flourishing. Recently worked with Emmett Shear at Softmax (an AI alignment company). Now I am cofounder of Mind at Large, an AI lab developing systems optimized for diverse measures of human wellbeing through connecting the brain, body and inner world.</p>
+        <p class="about-summary">An AI researcher focused on aligning AI systems with human cognition, development, and flourishing. Recently worked with Emmett Shear at Softmax (an AI alignment company). Now I am cofounder of <a href="https://mindatlarge.ai" target="_blank" rel="noopener">Mind at Large</a>, an AI lab developing systems optimized for diverse measures of human wellbeing through connecting the brain, body and inner world.</p>
       </div>
 
       <div class="cv-section">
@@ -428,7 +428,7 @@ const html = `<!DOCTYPE html>
         <h3 class="cv-heading">Current Work</h3>
         <div class="cv-entry">
           <div class="cv-entry-header">
-            <h4>Founder &amp; CTO &mdash; Mind at Large</h4>
+            <h4>Founder &amp; CTO &mdash; <a href="https://mindatlarge.ai" target="_blank" rel="noopener">Mind at Large</a></h4>
             <span class="cv-date">Jan 2026 &ndash; Present</span>
           </div>
           <ul class="cv-list">
